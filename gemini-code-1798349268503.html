@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مساعد المشتريات الذكي ومقارن الأسعار</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        },
+                        save: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <!-- Google Fonts: Tajawal -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Html5Qrcode for Camera & File Barcode Scanning -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Tesseract.js for OCR fallback -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Chart.js for Monthly Reports -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        html, body {
+            font-family: 'Tajawal', 'Inter', system-ui, sans-serif;
+            overflow-x: hidden;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        button, a, select, input {
+            min-height: 42px;
+        }
+        input, select, textarea {
+            font-size: 16px !important;
+        }
+        body.lite-mode * {
+            box-shadow: none !important;
+            transition: none !important;
+            animation: none !important;
+        }
+        body.lite-mode .bg-white {
+            border-color: #cbd5e1 !important;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @media print {
+            header, nav, #mobileBottomNav, .no-print, #toastContainer, #imageLightboxModal {
+                display: none !important;
+            }
+            body {
+                background: #fff !important;
+            }
+            #tab-reports {
+                display: block !important;
+            }
+            .print-break-inside-avoid {
+                break-inside: avoid;
+            }
+        }
+        #reader video {
+            border-radius: 0.75rem;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body class="text-slate-800 pb-24 md:pb-8">
+
+    <!-- حاوية التنبيهات -->
+    <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+    <!-- حقول استيراد الملفات -->
+    <input type="file" id="backupFileInput" accept="application/json,.json" class="hidden" onchange="importBackupJSON(event)">
+    <input type="file" id="csvFileInput" accept=".csv,text/csv" class="hidden" onchange="importFromCSV(event)">
+
+    <!-- الشريط العلوي -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i data-lucide="shopping-basket" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">مساعد المشتريات الذكي</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500">مقارنة الأسعار • مسح الباركود • تقارير وميزانية (ر.ع.)</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <button onclick="toggleLiteMode()" id="liteModeBtn" title="تخفيف المؤثرات للهواتف البسيطة" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
+                    <span class="hidden sm:inline">وضع خفيف</span>
+                </button>
+                <button onclick="openBudgetModal()" class="px-2.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="wallet" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">الميزانية</span>
+                </button>
+                <button onclick="openAlertSettingsModal()" class="px-2.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">إعدادات التنبيه</span>
+                </button>
+                <button onclick="exportBackupJSON()" title="تصدير نسخة احتياطية كاملة بصيغة JSON" class="px-2.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="file-json" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">تصدير JSON</span>
+                </button>
+                <button onclick="triggerBackupImport()" title="استيراد نسخة احتياطية كاملة بصيغة JSON" class="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="folder-up" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">استيراد JSON</span>
+                </button>
+                <button onclick="openScannerModal()" class="hidden md:flex px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold items-center gap-1.5 shadow-sm">
+                    <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+                    <span>مسح بالكاميرا</span>
+                </button>
+                <button onclick="simulateRandomScan()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">مسح تجريبي</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 space-y-4">
+
+        <!-- تبويبات التنقل (سطح المكتب) -->
+        <div class="hidden md:flex items-center justify-between gap-3 no-print">
+            <div class="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+                <button onclick="switchTab('compare')" id="tabBtn-compare" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 bg-brand-600 text-white">
+                    <i data-lucide="scale" class="w-4 h-4"></i>
+                    <span>مقارنة الأسعار</span>
+                </button>
+                <button onclick="switchTab('history')" id="tabBtn-history" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="receipt" class="w-4 h-4"></i>
+                    <span>سجل الفواتير</span>
+                </button>
+                <button onclick="switchTab('reports')" id="tabBtn-reports" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>التقارير الشهرية</span>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="openPurchaseModal()" class="px-4 py-2 rounded-xl bg-save-600 hover:bg-save-700 text-white text-sm font-bold flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>إضافة شراء يدوي</span>
+                </button>
+                <button onclick="triggerCSVImport()" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold flex items-center gap-1.5">
+                    <i data-lucide="file-up" class="w-4 h-4"></i>
+                    <span>استيراد CSV</span>
+                </button>
+                <button onclick="exportToCSV()" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-bold flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>تصدير CSV</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- شريط البحث وفلاتر التصنيف -->
+        <section id="searchAndFilterBar" class="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3 no-print">
+            <div class="flex flex-col sm:flex-row gap-2">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchInput" oninput="renderAll()" placeholder="ابحث باسم الصنف، رقم الباركود، أو اسم المتجر..." class="w-full pr-10 pl-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
+                </div>
+                <button onclick="openPurchaseModal()" class="md:hidden px-4 py-2.5 rounded-xl bg-save-600 hover:bg-save-700 text-white text-sm font-bold flex items-center justify-center gap-1.5">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>إضافة شراء يدوي</span>
+                </button>
+            </div>
+            <div id="categoryFilters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+        </section>
+
+        <!-- تبويب 1: مقارنة الأسعار -->
+        <section id="tab-compare" class="space-y-4">
+            <div id="productsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4"></div>
+            <div id="emptyCompareState" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+                <div class="w-14 h-14 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                    <i data-lucide="package-search" class="w-7 h-7"></i>
+                </div>
+                <h3 class="font-bold text-slate-800 mb-1">لا توجد أصناف مطابقة</h3>
+                <p class="text-xs text-slate-500 mb-4">جرّب تغيير كلمة البحث أو امسح باركود منتج جديد.</p>
+                <button onclick="openScannerModal()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold inline-flex items-center gap-1.5">
+                    <i data-lucide="scan-barcode" class="w-4 h-4"></i>
+                    <span>مسح بالكاميرا</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- تبويب 2: سجل الفواتير -->
+        <section id="tab-history" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="font-extrabold text-slate-900 text-base">سجل الفواتير والمشتريات</h2>
+                        <p class="text-xs text-slate-500">جميع العمليات المسجلة مع الصورة، الضمان، الكمية، السعر الدقيق، وبلد المنشأ</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 no-print">
+                        <button onclick="exportBackupJSON()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="file-json" class="w-4 h-4"></i>
+                            <span>نسخة JSON</span>
+                        </button>
+                        <button onclick="triggerBackupImport()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="folder-up" class="w-4 h-4"></i>
+                            <span>استيراد JSON</span>
+                        </button>
+                        <button onclick="triggerCSVImport()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="file-up" class="w-4 h-4"></i>
+                            <span>استيراد CSV</span>
+                        </button>
+                        <button onclick="exportToCSV()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                            <span>تصدير CSV</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right text-sm">
+                        <thead class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200">
+                            <tr>
+                                <th class="p-3 font-bold">التاريخ</th>
+                                <th class="p-3 font-bold">الصورة</th>
+                                <th class="p-3 font-bold">الصنف</th>
+                                <th class="p-3 font-bold">التصنيف / الضمان</th>
+                                <th class="p-3 font-bold">المتجر</th>
+                                <th class="p-3 font-bold">السعر</th>
+                                <th class="p-3 font-bold">الكمية</th>
+                                <th class="p-3 font-bold">الإجمالي</th>
+                                <th class="p-3 font-bold text-center no-print">إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- تبويب 3: التقارير الشهرية والميزانية -->
+        <section id="tab-reports" class="hidden space-y-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3 print-break-inside-avoid">
+                <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="calendar-days" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-extrabold text-slate-900 text-base">التقرير الشهري للمشتريات</h2>
+                        <p class="text-xs text-slate-500">تحليل الإنفاق، التوفير، وحالة الميزانية لكل تصنيف</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <select id="reportMonthFilter" onchange="renderReports()" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700"></select>
+                    <button onclick="openBudgetModal()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                        <span>تعديل الميزانية</span>
+                    </button>
+                    <button onclick="exportBackupJSON()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="file-json" class="w-4 h-4"></i>
+                        <span>نسخة JSON</span>
+                    </button>
+                    <button onclick="triggerCSVImport()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="file-up" class="w-4 h-4"></i>
+                        <span>استيراد CSV</span>
+                    </button>
+                    <button onclick="exportMonthlyReportCSV()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>CSV</span>
+                    </button>
+                    <button onclick="window.print()" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>طباعة / PDF</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 print-break-inside-avoid">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500 font-bold mb-1">إجمالي الإنفاق</p>
+                    <p id="repTotalSpent" class="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono">0.000</p>
+                    <p id="repBudgetStatus" class="text-[11px] font-bold mt-1 text-emerald-600">ضمن الميزانية</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500 font-bold mb-1">عدد العمليات / الكميات</p>
+                    <p id="repTotalCount" class="text-xl sm:text-2xl font-extrabold text-brand-600">0</p>
+                    <p id="repTotalQty" class="text-[11px] text-slate-500 mt-1">0 قطعة إجمالاً</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500 font-bold mb-1">التوفير المحتمل</p>
+                    <p id="repTotalSaved" class="text-xl sm:text-2xl font-extrabold text-save-600 font-mono">0.000</p>
+                    <p class="text-[11px] text-slate-500 mt-1">باختيار أقل سعر</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500 font-bold mb-1">المتجر الأكثر إنفاقاً</p>
+                    <p id="repTopStore" class="text-lg sm:text-xl font-extrabold text-slate-800 truncate">-</p>
+                    <p id="repTopStoreAmount" class="text-[11px] text-slate-500 mt-1 font-mono">0.000</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm print-break-inside-avoid">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-extrabold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+                        <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-600"></i>
+                        <span>متابعة الميزانية الشهرية وميزانية التصنيفات</span>
+                    </h3>
+                    <span id="repOverallBudgetLabel" class="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg font-mono">المخصص: 0.000</span>
+                </div>
+                <div id="budgetProgressList" class="space-y-3"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 print-break-inside-avoid">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-extrabold text-slate-900 text-sm mb-3">الإنفاق حسب المتجر</h3>
+                    <div class="h-64 relative">
+                        <canvas id="storeChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-extrabold text-slate-900 text-sm mb-3">توزيع الإنفاق حسب التصنيف</h3>
+                    <div class="h-64 relative">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-break-inside-avoid">
+                <div class="p-4 border-b border-slate-200">
+                    <h3 class="font-extrabold text-slate-900 text-sm">أعلى الأصناف استهلاكاً وإنفاقاً</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right text-sm">
+                        <thead class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200">
+                            <tr>
+                                <th class="p-3 font-bold">الصنف</th>
+                                <th class="p-3 font-bold">التصنيف</th>
+                                <th class="p-3 font-bold">إجمالي الكمية</th>
+                                <th class="p-3 font-bold">إجمالي الإنفاق</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topProductsBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- شريط التنقل السفلي للهواتف -->
+    <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-lg no-print">
+        <button onclick="switchTab('compare')" id="mobTab-compare" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-brand-600 font-bold text-[11px]">
+            <i data-lucide="scale" class="w-5 h-5"></i>
+            <span>المقارنة</span>
+        </button>
+        <button onclick="openScannerModal()" class="flex flex-col items-center gap-0.5 px-4 py-1.5 -mt-5 rounded-full bg-brand-600 text-white shadow-md font-bold text-[11px]">
+            <i data-lucide="scan-barcode" class="w-6 h-6"></i>
+            <span>مسح</span>
+        </button>
+        <button onclick="switchTab('history')" id="mobTab-history" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-500 font-bold text-[11px]">
+            <i data-lucide="receipt" class="w-5 h-5"></i>
+            <span>السجل</span>
+        </button>
+        <button onclick="switchTab('reports')" id="mobTab-reports" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-500 font-bold text-[11px]">
+            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+            <span>التقارير</span>
+        </button>
+    </nav>
+
+    <!-- نافذة الكاميرا والتقاط صورة المنتج ورفع الصورة (OCR) -->
+    <div id="scannerModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 class="font-extrabold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
+                    <i data-lucide="camera" class="w-5 h-5 text-brand-600"></i>
+                    <span>مسح الباركود وتصوير المنتج</span>
+                </h3>
+                <button onclick="closeScannerModal()" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-3">
+                <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="repeat" class="w-4 h-4 text-brand-600"></i>
+                        <span class="text-xs font-bold text-slate-700">المسح المستمر (خيار الاستمرار)</span>
+                    </div>
+                    <input type="checkbox" id="continuousScanToggle" checked class="w-5 h-5 accent-brand-600 cursor-pointer">
+                </div>
+
+                <div id="reader" class="w-full min-h-[220px] bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center text-white text-xs"></div>
+                <p id="cameraStatus" class="text-xs text-center font-bold text-slate-600 bg-slate-100 p-2 rounded-lg">جاري تهيئة الكاميرا...</p>
+
+                <!-- التقاط صورة للمنتج بجانب مسح الكود -->
+                <div class="bg-brand-50/70 border border-brand-200 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-brand-900 flex items-center gap-1.5">
+                            <i data-lucide="aperture" class="w-4 h-4 text-brand-600"></i>
+                            <span>صورة المنتج الملتقطة</span>
+                        </span>
+                        <button type="button" id="captureProductPhotoBtn" onclick="captureProductPhotoFromScanner()" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1">
+                            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                            <span>التقاط صورة للمنتج</span>
+                        </button>
+                    </div>
+                    <input type="file" id="scannerPhotoInput" accept="image/*" capture="environment" class="hidden" onchange="handleScannerPhotoSelect(event)">
+                    <input type="hidden" id="scannedProductPhotoData">
+                    <div id="scannerPhotoPreviewWrap" class="hidden flex items-center gap-3 bg-white p-2 rounded-lg border border-brand-100">
+                        <img id="scannerPhotoPreview" src="" alt="صورة المنتج" class="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-[11px] font-bold text-slate-800 truncate">جاهزة للإرفاق مع الفاتورة</p>
+                            <p class="text-[10px] text-slate-500">ستنتقل تلقائياً عند الضغط على «الاستمرار في الإضافة»</p>
+                        </div>
+                        <button type="button" onclick="clearScannerPhoto()" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold">حذف</button>
+                    </div>
+                </div>
+
+                <div id="scanContinuePrompt" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="text-[11px] font-bold text-emerald-700">تم التعرف على الباركود</p>
+                            <p id="scannedBarcodeText" class="text-base font-extrabold text-slate-900 font-mono tracking-wider">-</p>
+                        </div>
+                        <span id="scannedStatusBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-800">صنف معروف</span>
+                    </div>
+                    <div id="scannedDetailsBox" class="text-xs text-slate-700 space-y-1 bg-white/80 p-2.5 rounded-lg border border-emerald-100"></div>
+                    <div id="scannedOriginAlert" class="hidden text-xs p-2 rounded-lg font-bold border border-rose-200 bg-rose-50 text-rose-700 flex items-center gap-1.5"></div>
+                    <div class="grid grid-cols-2 gap-2 pt-1 border-t border-emerald-200/70">
+                        <button onclick="stopAndOpenLastScanned()" class="bg-brand-600 hover:bg-brand-700 text-white py-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                            <span>الاستمرار في الإضافة</span>
+                        </button>
+                        <button onclick="continueScanning()" class="bg-save-500 hover:bg-save-600 text-white py-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1">
+                            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+                            <span>مسح جديد</span>
+                        </button>
+                    </div>
+                    <button type="button" id="quickAddOriginBtn" onclick="quickAddOriginFromScan(lastScannedBarcode)" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1">
+                        <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+                        <span>إضافة بلد/بادئة هذا الصنف لقائمة المقاطعة</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-200">
+                        <i data-lucide="image-plus" class="w-4 h-4"></i>
+                        <span>رفع صورة باركود/OCR</span>
+                        <input type="file" id="barcodeFileInput" accept="image/*" class="hidden" onchange="handleFileScan(event)">
+                    </label>
+                    <button onclick="startCamera()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-200">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <span>إعادة تشغيل الكاميرا</span>
+                    </button>
+                </div>
+
+                <div class="flex gap-2 pt-2 border-t border-slate-200">
+                    <input type="text" id="manualBarcodeInput" inputmode="numeric" placeholder="أو أدخل رقم الباركود يدوياً..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono">
+                    <button onclick="submitManualBarcode()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">بحث</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تسجيل / تعديل شراء -->
+    <div id="purchaseModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
+        <div class="bg-white w-full md:max-w-md rounded-t-3xl md:rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 id="purchaseModalTitle" class="font-extrabold text-slate-900 text-base">تسجيل عملية شراء جديدة</h3>
+                <button onclick="closePurchaseModal()" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="savePurchase(event)" class="p-4 overflow-y-auto space-y-3">
+                <input type="hidden" id="formEditId">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم الباركود</label>
+                    <input type="text" id="formBarcode" inputmode="numeric" required oninput="checkModalOriginAlert()" placeholder="مثال: 6281007001012" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم الصنف</label>
+                    <input type="text" id="formName" required placeholder="مثال: حليب طويل الأجل 1 لتر" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">صورة المنتج (اختياري)</label>
+                    <div class="flex items-center gap-3">
+                        <label class="flex-1 cursor-pointer bg-slate-50 hover:bg-slate-100 border border-dashed border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 flex items-center justify-center gap-2">
+                            <i data-lucide="image-plus" class="w-4 h-4 text-brand-600"></i>
+                            <span>اختر أو صوّر المنتج</span>
+                            <input type="file" id="formImageInput" accept="image/*" capture="environment" class="hidden" onchange="handleProductImageSelect(event)">
+                        </label>
+                        <div id="formImagePreviewWrap" class="hidden relative w-12 h-12 rounded-xl overflow-hidden border border-slate-200 shrink-0">
+                            <img id="formImagePreview" src="" alt="معاينة" class="w-full h-full object-cover">
+                            <button type="button" onclick="clearProductImage()" class="absolute top-0 left-0 bg-rose-600 text-white rounded-br-lg px-1 leading-tight text-[11px] font-bold">×</button>
+                        </div>
+                    </div>
+                    <input type="hidden" id="formImageData">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">التصنيف</label>
+                        <select id="formCategory" onchange="toggleWarrantyFields()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">اسم المتجر</label>
+                        <select id="formStoreSelect" onchange="handleStoreSelectChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                        <input type="text" id="formStore" required placeholder="مثال: لولو هايبر" class="hidden mt-1.5 w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                </div>
+
+                <!-- فترة الضمان للمواد الإلكترونية -->
+                <div id="warrantyFields" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-indigo-900 flex items-center gap-1.5">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-indigo-600"></i>
+                            <span>فترة الضمان (من — إلى)</span>
+                        </span>
+                        <div class="flex flex-wrap gap-1">
+                            <button type="button" onclick="applyWarrantyPreset(6)" class="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100">6 أشهر</button>
+                            <button type="button" onclick="applyWarrantyPreset(12)" class="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100">سنة</button>
+                            <button type="button" onclick="applyWarrantyPreset(24)" class="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100">سنتان</button>
+                            <button type="button" onclick="applyWarrantyPreset(36)" class="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100">3 سنوات</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-bold text-indigo-800 mb-1">من تاريخ</label>
+                            <input type="date" id="formWarrantyStart" onchange="syncWarrantyStartWithPurchaseDate()" class="w-full px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-indigo-800 mb-1">إلى تاريخ</label>
+                            <input type="date" id="formWarrantyEnd" class="w-full px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs font-mono">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">السعر (للوحدة)</label>
+                        <input type="number" step="any" min="0.0001" inputmode="decimal" id="formPrice" required placeholder="0.001" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">الكمية</label>
+                        <input type="number" min="1" inputmode="numeric" id="formQty" required value="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">التاريخ</label>
+                        <input type="date" id="formDate" onchange="syncWarrantyStartWithPurchaseDate()" required class="w-full px-2 py-2 rounded-xl border border-slate-200 text-xs">
+                    </div>
+                </div>
+
+                <div id="originAlertHint" class="hidden text-xs p-3 rounded-xl font-bold border flex items-start gap-2"></div>
+                <button type="button" id="modalAddOriginBtn" onclick="quickAddOriginFromScan(document.getElementById('formBarcode').value.trim())" class="hidden w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+                    <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                    <span>إضافة بلد/بادئة هذا الصنف إلى قائمة المقاطعة</span>
+                </button>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="submit" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white py-2.5 rounded-xl font-bold text-sm">حفظ الفاتورة</button>
+                    <button type="button" onclick="closePurchaseModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة إعدادات تنبيه بلد المنشأ والدول -->
+    <div id="alertSettingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-rose-50">
+                <h3 class="font-extrabold text-rose-900 text-base flex items-center gap-2">
+                    <i data-lucide="shield-alert" class="w-5 h-5 text-rose-600"></i>
+                    <span>إعدادات تنبيه بلد المنشأ (GS1)</span>
+                </h3>
+                <button onclick="closeAlertSettingsModal()" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-4">
+                <label class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200 cursor-pointer">
+                    <span class="text-xs font-bold text-slate-800">تفعيل التنبيه عند مسح أو إدخال بادئات محددة</span>
+                    <input type="checkbox" id="originAlertEnabledToggle" onchange="toggleOriginAlertEnabled()" class="w-5 h-5 accent-rose-600">
+                </label>
+
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-slate-700">إضافة بادئة باركود أو اسم بلد</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="newOriginPrefix" placeholder="مثال: 729 أو 871" class="w-28 px-3 py-2 rounded-xl border border-slate-200 font-mono text-sm">
+                        <input type="text" id="newOriginLabel" placeholder="اسم البلد / الملاحظة" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                        <button type="button" onclick="addOriginRule()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">إضافة</button>
+                    </div>
+                </div>
+
+                <div id="originRulesList" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة إعدادات الميزانية -->
+    <div id="budgetModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50">
+                <h3 class="font-extrabold text-emerald-900 text-base flex items-center gap-2">
+                    <i data-lucide="wallet" class="w-5 h-5 text-emerald-600"></i>
+                    <span>إعداد الميزانية الشهرية</span>
+                </h3>
+                <button onclick="closeBudgetModal()" class="p-1.5 rounded-lg hover:bg-emerald-100 text-emerald-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveBudgets(event)" class="p-4 overflow-y-auto space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الميزانية الشهرية الإجمالية (ر.ع.)</label>
+                    <input type="number" step="any" min="0" id="budgetMonthlyInput" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-sm">
+                </div>
+                <div id="categoryBudgetInputs" class="space-y-2"></div>
+                <div class="flex gap-2 pt-2">
+                    <button type="submit" class="flex-1 bg-save-600 hover:bg-save-700 text-white py-2.5 rounded-xl font-bold text-sm">حفظ الميزانية</button>
+                    <button type="button" onclick="closeBudgetModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">إلغاء</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة تكبير صورة المنتج -->
+    <div id="imageLightboxModal" onclick="closeImageLightbox()" class="hidden fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+            <div class="p-3 border-b border-slate-200 flex items-center justify-between">
+                <span id="lightboxTitle" class="font-bold text-sm text-slate-800 truncate">صورة المنتج</span>
+                <button onclick="closeImageLightbox()" class="p-1 rounded-lg hover:bg-slate-100 text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="bg-slate-100 flex items-center justify-center p-4">
+                <img id="lightboxImg" src="" alt="صورة المنتج" class="max-h-[70vh] w-auto rounded-xl object-contain">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CATEGORIES = ['ألبان وأجبان', 'مواد غذائية', 'مشروبات', 'إلكترونيات', 'منظفات', 'عناية شخصية', 'أخرى'];
+        const PRESET_STORES = ['لولو هايبر', 'كارفور', 'سبار', 'نستو', 'المرقاب', 'متجر آخر'];
+        const GS1_PREFIXES = [
+            { prefix: '628', country: 'السعودية' },
+            { prefix: '629', country: 'الإمارات' },
+            { prefix: '625', country: 'الأردن' },
+            { prefix: '622', country: 'مصر' },
+            { prefix: '690', country: 'الصين' },
+            { prefix: '691', country: 'الصين' },
+            { prefix: '692', country: 'الصين' },
+            { prefix: '693', country: 'الصين' },
+            { prefix: '890', country: 'الهند' },
+            { prefix: '729', country: 'إسرائيل' }
+        ];
+
+        const STORAGE_KEYS = {
+            purchases: 'smart_shop_purchases_v1',
+            budgets: 'smart_shop_budgets_v1',
+            alerts: 'smart_shop_origin_alerts_v1',
+            lite: 'smart_shop_lite_mode_v1'
+        };
+
+        let purchases = [];
+        let budgets = { monthly: 150, categories: {} };
+        let originAlerts = { enabled: true, rules: [{ prefix: '729', label: 'قائمة التنبيه الافتراضية' }] };
+        let activeTab = 'compare';
+        let activeCategory = 'الكل';
+        let lastScannedBarcode = '';
+        let html5QrCode = null;
+        let isCameraRunning = false;
+        let storeChartInstance = null;
+        let categoryChartInstance = null;
+
+        function formatMoney(value) {
+            const num = Number(value) || 0;
+            const str = num.toString();
+            const decimals = str.includes('.') ? str.split('.')[1].length : 0;
+            const digits = Math.max(3, Math.min(decimals, 6));
+            return num.toLocaleString('en-US', {
+                minimumFractionDigits: 3,
+                maximumFractionDigits: digits
+            });
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                info: 'bg-slate-900 text-white',
+                success: 'bg-emerald-600 text-white',
+                warn: 'bg-rose-600 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl text-xs font-bold shadow-lg pointer-events-auto`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 3200);
+        }
+
+        function isElectronicsCategory(category) {
+            return (category || '').trim() === 'إلكترونيات';
+        }
+
+        function getWarrantyBadge(start, end) {
+            if (!start && !end) return null;
+            const today = new Date().toISOString().slice(0, 10);
+            const rangeText = `${start || 'غير محدد'} → ${end || 'غير محدد'}`;
+            if (end && end < today) {
+                return { status: 'منتهٍ', cls: 'bg-rose-100 text-rose-700 border-rose-200', rangeText };
+            }
+            if (end) {
+                const diffDays = Math.ceil((new Date(end) - new Date(today)) / (1000 * 60 * 60 * 24));
+                if (diffDays <= 30) {
+                    return { status: `ينتهي خلال ${diffDays}ي`, cls: 'bg-amber-100 text-amber-800 border-amber-200', rangeText };
+                }
+            }
+            return { status: 'ساري', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200', rangeText };
+        }
+
+        function toggleWarrantyFields() {
+            const cat = document.getElementById('formCategory').value;
+            const box = document.getElementById('warrantyFields');
+            const isElec = isElectronicsCategory(cat);
+            box.classList.toggle('hidden', !isElec);
+            if (isElec) {
+                const startInput = document.getElementById('formWarrantyStart');
+                const purchaseDate = document.getElementById('formDate').value || new Date().toISOString().slice(0, 10);
+                if (!startInput.value) startInput.value = purchaseDate;
+            }
+        }
+
+        function syncWarrantyStartWithPurchaseDate() {
+            const cat = document.getElementById('formCategory').value;
+            if (!isElectronicsCategory(cat)) return;
+            const startInput = document.getElementById('formWarrantyStart');
+            const purchaseDate = document.getElementById('formDate').value;
+            if (purchaseDate && !startInput.dataset.manualEdit) {
+                startInput.value = purchaseDate;
+            }
+        }
+
+        function applyWarrantyPreset(months) {
+            const startInput = document.getElementById('formWarrantyStart');
+            const endInput = document.getElementById('formWarrantyEnd');
+            const baseDate = startInput.value || document.getElementById('formDate').value || new Date().toISOString().slice(0, 10);
+            startInput.value = baseDate;
+
+            const [y, m, d] = baseDate.split('-').map(Number);
+            const target = new Date(Date.UTC(y, m - 1 + months, d));
+            endInput.value = target.toISOString().slice(0, 10);
+        }
+
+        function compressImageFile(file, callback) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const maxDim = 480;
+                    let { width, height } = img;
+                    if (width > height && width > maxDim) {
+                        height = Math.round((height * maxDim) / width);
+                        width = maxDim;
+                    } else if (height > maxDim) {
+                        width = Math.round((width * maxDim) / height);
+                        height = maxDim;
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                    callback(canvas.toDataURL('image/jpeg', 0.72));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function captureProductPhotoFromScanner() {
+            const videoEl = document.querySelector('#reader video');
+            if (videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+                const maxDim = 640;
+                let width = videoEl.videoWidth;
+                let height = videoEl.videoHeight;
+                if (width > height && width > maxDim) {
+                    height = Math.round((height * maxDim) / width);
+                    width = maxDim;
+                } else if (height > maxDim) {
+                    width = Math.round((width * maxDim) / height);
+                    height = maxDim;
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                canvas.getContext('2d').drawImage(videoEl, 0, 0, width, height);
+                setScannedPhotoData(canvas.toDataURL('image/jpeg', 0.78));
+                showToast('تم التقاط صورة المنتج من الكاميرا', 'success');
+                return;
+            }
+            document.getElementById('scannerPhotoInput').click();
+        }
+
+        function handleScannerPhotoSelect(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            compressImageFile(file, (dataUrl) => {
+                setScannedPhotoData(dataUrl);
+                showToast('تم حفظ صورة المنتج للمسح الحالي', 'success');
+            });
+            event.target.value = '';
+        }
+
+        function setScannedPhotoData(dataUrl) {
+            document.getElementById('scannedProductPhotoData').value = dataUrl || '';
+            const wrap = document.getElementById('scannerPhotoPreviewWrap');
+            const img = document.getElementById('scannerPhotoPreview');
+            if (dataUrl) {
+                img.src = dataUrl;
+                wrap.classList.remove('hidden');
+            } else {
+                img.src = '';
+                wrap.classList.add('hidden');
+            }
+        }
+
+        function clearScannerPhoto() {
+            document.getElementById('scannerPhotoInput').value = '';
+            setScannedPhotoData('');
+        }
+
+        function applyScannedPhotoToPurchaseModal() {
+            const captured = document.getElementById('scannedProductPhotoData').value;
+            if (!captured) return;
+            document.getElementById('formImageData').value = captured;
+            document.getElementById('formImagePreview').src = captured;
+            document.getElementById('formImagePreviewWrap').classList.remove('hidden');
+        }
+
+        function loadState() {
+            try {
+                const rawP = localStorage.getItem(STORAGE_KEYS.purchases);
+                if (rawP) {
+                    purchases = JSON.parse(rawP);
+                } else {
+                    const today = new Date().toISOString().slice(0, 10);
+                    const nextYear = new Date(Date.UTC(new Date().getUTCFullYear() + 1, new Date().getUTCMonth(), new Date().getUTCDate())).toISOString().slice(0, 10);
+                    purchases = [
+                        { id: '1', barcode: '6281007001012', name: 'حليب طويل الأجل 1 لتر', category: 'ألبان وأجبان', store: 'لولو هايبر', price: 0.420, qty: 2, date: today, image: '', warrantyStart: '', warrantyEnd: '' },
+                        { id: '2', barcode: '6281007001012', name: 'حليب طويل الأجل 1 لتر', category: 'ألبان وأجبان', store: 'كارفور', price: 0.465, qty: 1, date: today, image: '', warrantyStart: '', warrantyEnd: '' },
+                        { id: '3', barcode: '6291100400215', name: 'أرز بسمتي 5 كجم', category: 'مواد غذائية', store: 'سبار', price: 3.850, qty: 1, date: today, image: '', warrantyStart: '', warrantyEnd: '' },
+                        { id: '4', barcode: '8901058851234', name: 'سماعة لاسلكية', category: 'إلكترونيات', store: 'نستو', price: 0.001, qty: 1, date: today, image: '', warrantyStart: today, warrantyEnd: nextYear }
+                    ];
+                    savePurchases();
+                }
+
+                const rawB = localStorage.getItem(STORAGE_KEYS.budgets);
+                if (rawB) budgets = JSON.parse(rawB);
+
+                const rawA = localStorage.getItem(STORAGE_KEYS.alerts);
+                if (rawA) originAlerts = JSON.parse(rawA);
+
+                const lite = localStorage.getItem(STORAGE_KEYS.lite) === 'true';
+                if (lite) document.body.classList.add('lite-mode');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function savePurchases() {
+            localStorage.setItem(STORAGE_KEYS.purchases, JSON.stringify(purchases));
+        }
+
+        function saveBudgetsToStorage() {
+            localStorage.setItem(STORAGE_KEYS.budgets, JSON.stringify(budgets));
+        }
+
+        function saveAlertsToStorage() {
+            localStorage.setItem(STORAGE_KEYS.alerts, JSON.stringify(originAlerts));
+        }
+
+        function exportBackupJSON() {
+            const payload = {
+                app: 'smart-shop-assistant',
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                liteMode: document.body.classList.contains('lite-mode'),
+                purchases,
+                budgets,
+                originAlerts
+            };
+            const jsonStr = JSON.stringify(payload, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `smart-shop-backup-${dateStamp}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تصدير النسخة الاحتياطية JSON بنجاح', 'success');
+        }
+
+        function triggerBackupImport() {
+            document.getElementById('backupFileInput').click();
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = JSON.parse(String(e.target.result || ''));
+                    if (!data || !Array.isArray(data.purchases)) {
+                        showToast('ملف النسخة الاحتياطية غير صالح أو ينقصه سجل المشتريات', 'warn');
+                        return;
+                    }
+                    purchases = data.purchases.map(p => ({
+                        ...p,
+                        warrantyStart: p.warrantyStart || '',
+                        warrantyEnd: p.warrantyEnd || ''
+                    }));
+                    budgets = data.budgets && typeof data.budgets === 'object'
+                        ? { monthly: Number(data.budgets.monthly) || 0, categories: data.budgets.categories || {} }
+                        : { monthly: 150, categories: {} };
+                    originAlerts = data.originAlerts && typeof data.originAlerts === 'object'
+                        ? { enabled: Boolean(data.originAlerts.enabled), rules: Array.isArray(data.originAlerts.rules) ? data.originAlerts.rules : [] }
+                        : { enabled: true, rules: [] };
+
+                    const liteEnabled = Boolean(data.liteMode);
+                    document.body.classList.toggle('lite-mode', liteEnabled);
+                    localStorage.setItem(STORAGE_KEYS.lite, liteEnabled ? 'true' : 'false');
+
+                    savePurchases();
+                    saveBudgetsToStorage();
+                    saveAlertsToStorage();
+                    renderAll();
+                    if (activeTab === 'reports') renderReports();
+                    showToast('تم استيراد النسخة الاحتياطية الكاملة بنجاح', 'success');
+                } catch (err) {
+                    showToast('تعذر قراءة ملف JSON', 'warn');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        function toggleLiteMode() {
+            const enabled = document.body.classList.toggle('lite-mode');
+            localStorage.setItem(STORAGE_KEYS.lite, enabled ? 'true' : 'false');
+            showToast(enabled ? 'تم تفعيل الوضع الخفيف' : 'تم إيقاف الوضع الخفيف');
+        }
+
+        function detectOriginFromBarcode(barcode) {
+            const clean = (barcode || '').trim();
+            const gs1 = GS1_PREFIXES.find(g => clean.startsWith(g.prefix));
+            const matchedRule = originAlerts.enabled
+                ? originAlerts.rules.find(r => r.prefix && clean.startsWith(r.prefix.trim()))
+                : null;
+            return { gs1, matchedRule };
+        }
+
+        function initFormSelects() {
+            const catSel = document.getElementById('formCategory');
+            catSel.innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+
+            const storeSel = document.getElementById('formStoreSelect');
+            storeSel.innerHTML = PRESET_STORES.map(s => `<option value="${s}">${s}</option>`).join('');
+            handleStoreSelectChange();
+        }
+
+        function handleStoreSelectChange() {
+            const sel = document.getElementById('formStoreSelect');
+            const inp = document.getElementById('formStore');
+            if (sel.value === 'متجر آخر') {
+                inp.classList.remove('hidden');
+                inp.required = true;
+                if (PRESET_STORES.includes(inp.value)) inp.value = '';
+            } else {
+                inp.classList.add('hidden');
+                inp.required = false;
+                inp.value = sel.value;
+            }
+        }
+
+        function handleProductImageSelect(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            compressImageFile(file, (dataUrl) => {
+                document.getElementById('formImageData').value = dataUrl;
+                document.getElementById('formImagePreview').src = dataUrl;
+                document.getElementById('formImagePreviewWrap').classList.remove('hidden');
+            });
+        }
+
+        function clearProductImage() {
+            document.getElementById('formImageInput').value = '';
+            document.getElementById('formImageData').value = '';
+            document.getElementById('formImagePreview').src = '';
+            document.getElementById('formImagePreviewWrap').classList.add('hidden');
+        }
+
+        function openImageLightbox(title, src) {
+            if (!src) return;
+            document.getElementById('lightboxTitle').textContent = title || 'صورة المنتج';
+            document.getElementById('lightboxImg').src = src;
+            document.getElementById('imageLightboxModal').classList.remove('hidden');
+        }
+
+        function closeImageLightbox() {
+            document.getElementById('imageLightboxModal').classList.add('hidden');
+        }
+
+        function openPurchaseModal(prefillBarcode = '', editItem = null) {
+            clearProductImage();
+            document.getElementById('formEditId').value = editItem ? editItem.id : '';
+            document.getElementById('purchaseModalTitle').textContent = editItem ? 'تعديل عملية شراء' : 'تسجيل عملية شراء جديدة';
+            const purchaseDate = editItem ? editItem.date : new Date().toISOString().slice(0, 10);
+            document.getElementById('formDate').value = purchaseDate;
+
+            const existing = editItem || purchases.find(p => p.barcode === prefillBarcode);
+            document.getElementById('formBarcode').value = editItem ? editItem.barcode : (prefillBarcode || '');
+            document.getElementById('formName').value = existing ? existing.name : '';
+            const catVal = existing ? existing.category : CATEGORIES[0];
+            document.getElementById('formCategory').value = CATEGORIES.includes(catVal) ? catVal : 'أخرى';
+            document.getElementById('formPrice').value = editItem ? editItem.price : '';
+            document.getElementById('formQty').value = editItem ? editItem.qty : 1;
+
+            const startInput = document.getElementById('formWarrantyStart');
+            const endInput = document.getElementById('formWarrantyEnd');
+            startInput.value = editItem?.warrantyStart || (isElectronicsCategory(catVal) ? purchaseDate : '');
+            endInput.value = editItem?.warrantyEnd || '';
+            delete startInput.dataset.manualEdit;
+            toggleWarrantyFields();
+
+            const storeVal = editItem ? editItem.store : PRESET_STORES[0];
+            const storeSel = document.getElementById('formStoreSelect');
+            if (PRESET_STORES.includes(storeVal) && storeVal !== 'متجر آخر') {
+                storeSel.value = storeVal;
+                document.getElementById('formStore').value = storeVal;
+            } else {
+                storeSel.value = 'متجر آخر';
+                document.getElementById('formStore').value = storeVal;
+            }
+            handleStoreSelectChange();
+
+            const imgSrc = editItem?.image || existing?.image || '';
+            if (imgSrc) {
+                document.getElementById('formImageData').value = imgSrc;
+                document.getElementById('formImagePreview').src = imgSrc;
+                document.getElementById('formImagePreviewWrap').classList.remove('hidden');
+            }
+
+            checkModalOriginAlert();
+            document.getElementById('purchaseModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closePurchaseModal() {
+            document.getElementById('purchaseModal').classList.add('hidden');
+        }
+
+        function checkModalOriginAlert() {
+            const barcode = document.getElementById('formBarcode').value.trim();
+            const hint = document.getElementById('originAlertHint');
+            const addBtn = document.getElementById('modalAddOriginBtn');
+            const { gs1, matchedRule } = detectOriginFromBarcode(barcode);
+
+            if (!barcode) {
+                hint.classList.add('hidden');
+                addBtn.classList.add('hidden');
+                return;
+            }
+
+            if (matchedRule) {
+                hint.className = 'text-xs p-3 rounded-xl font-bold border bg-rose-50 border-rose-200 text-rose-700 flex items-start gap-2';
+                hint.innerHTML = `<i data-lucide="shield-alert" class="w-4 h-4 shrink-0 mt-0.5"></i><span>تنبيه: الباركود يطابق قاعدة (${matchedRule.prefix} - ${matchedRule.label})${gs1 ? ` • المنشأ المحتمل: ${gs1.country}` : ''}.</span>`;
+                hint.classList.remove('hidden');
+                addBtn.classList.add('hidden');
+            } else if (gs1) {
+                hint.className = 'text-xs p-3 rounded-xl font-bold border bg-slate-50 border-slate-200 text-slate-700 flex items-start gap-2';
+                hint.innerHTML = `<i data-lucide="globe" class="w-4 h-4 shrink-0 mt-0.5"></i><span>المنشأ المحتمل حسب GS1: ${gs1.country} (بادئة ${gs1.prefix}).</span>`;
+                hint.classList.remove('hidden');
+                addBtn.classList.remove('hidden');
+            } else {
+                hint.classList.add('hidden');
+                addBtn.classList.remove('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function savePurchase(event) {
+            event.preventDefault();
+            const editId = document.getElementById('formEditId').value;
+            const barcode = document.getElementById('formBarcode').value.trim();
+            const name = document.getElementById('formName').value.trim();
+            const category = document.getElementById('formCategory').value;
+            const store = document.getElementById('formStore').value.trim() || document.getElementById('formStoreSelect').value;
+            const price = parseFloat(document.getElementById('formPrice').value);
+            const qty = parseInt(document.getElementById('formQty').value, 10) || 1;
+            const date = document.getElementById('formDate').value;
+            const image = document.getElementById('formImageData').value || '';
+
+            const isElec = isElectronicsCategory(category);
+            const warrantyStart = isElec ? (document.getElementById('formWarrantyStart').value || date) : '';
+            const warrantyEnd = isElec ? (document.getElementById('formWarrantyEnd').value || '') : '';
+
+            if (!barcode || !name || isNaN(price) || price <= 0) {
+                showToast('تحقق من بيانات الصنف والسعر', 'warn');
+                return;
+            }
+            if (isElec && warrantyStart && warrantyEnd && warrantyEnd < warrantyStart) {
+                showToast('تاريخ نهاية الضمان يجب أن يكون بعد تاريخ البداية', 'warn');
+                return;
+            }
+
+            if (editId) {
+                purchases = purchases.map(p => p.id === editId ? { ...p, barcode, name, category, store, price, qty, date, image, warrantyStart, warrantyEnd } : p);
+                showToast('تم تحديث الفاتورة', 'success');
+            } else {
+                purchases.unshift({
+                    id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 6),
+                    barcode, name, category, store, price, qty, date, image, warrantyStart, warrantyEnd
+                });
+                showToast('تم حفظ الفاتورة بنجاح', 'success');
+            }
+
+            savePurchases();
+            closePurchaseModal();
+            renderAll();
+        }
+
+        function deletePurchase(id) {
+            purchases = purchases.filter(p => p.id !== id);
+            savePurchases();
+            showToast('تم حذف العملية', 'info');
+            renderAll();
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            ['compare', 'history', 'reports'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`tabBtn-${t}`);
+                if (btn) {
+                    btn.className = t === tab
+                        ? 'tab-btn px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 bg-brand-600 text-white'
+                        : 'tab-btn px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 text-slate-600 hover:bg-slate-100';
+                }
+                const mob = document.getElementById(`mobTab-${t}`);
+                if (mob) {
+                    mob.className = `flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl font-bold text-[11px] ${t === tab ? 'text-brand-600' : 'text-slate-500'}`;
+                }
+            });
+            document.getElementById('searchAndFilterBar').classList.toggle('hidden', tab === 'reports');
+            if (tab === 'reports') renderReports();
+            lucide.createIcons();
+        }
+
+        function renderCategoryFilters() {
+            const container = document.getElementById('categoryFilters');
+            const allCats = ['الكل', ...CATEGORIES];
+            container.innerHTML = allCats.map(cat => {
+                const active = cat === activeCategory;
+                return `<button onclick="setCategoryFilter('${cat}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${cat}</button>`;
+            }).join('');
+        }
+
+        function setCategoryFilter(cat) {
+            activeCategory = cat;
+            renderAll();
+        }
+
+        function renderAll() {
+            renderCategoryFilters();
+            const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+
+            const filtered = purchases.filter(p => {
+                const catOk = activeCategory === 'الكل' || p.category === activeCategory;
+                const qOk = !q ||
+                    p.name.toLowerCase().includes(q) ||
+                    p.barcode.toLowerCase().includes(q) ||
+                    p.store.toLowerCase().includes(q);
+                return catOk && qOk;
+            });
+
+            const groupedMap = new Map();
+            filtered.forEach(p => {
+                if (!groupedMap.has(p.barcode)) {
+                    groupedMap.set(p.barcode, {
+                        barcode: p.barcode, name: p.name, category: p.category,
+                        image: p.image || '', warrantyStart: p.warrantyStart || '', warrantyEnd: p.warrantyEnd || '',
+                        entries: []
+                    });
+                }
+                const g = groupedMap.get(p.barcode);
+                if (!g.image && p.image) g.image = p.image;
+                if (!g.warrantyEnd && p.warrantyEnd) {
+                    g.warrantyStart = p.warrantyStart || '';
+                    g.warrantyEnd = p.warrantyEnd;
+                }
+                g.entries.push(p);
+            });
+
+            const grid = document.getElementById('productsGrid');
+            const empty = document.getElementById('emptyCompareState');
+            const groups = Array.from(groupedMap.values());
+
+            if (!groups.length) {
+                grid.innerHTML = '';
+                empty.classList.remove('hidden');
+            } else {
+                empty.classList.add('hidden');
+                grid.innerHTML = groups.map(g => {
+                    const sorted = [...g.entries].sort((a, b) => a.price - b.price);
+                    const minPrice = sorted[0].price;
+                    const maxPrice = sorted[sorted.length - 1].price;
+                    const savings = maxPrice - minPrice;
+                    const { gs1, matchedRule } = detectOriginFromBarcode(g.barcode);
+                    const warranty = isElectronicsCategory(g.category) ? getWarrantyBadge(g.warrantyStart, g.warrantyEnd) : null;
+
+                    const thumbHtml = g.image
+                        ? `<img src="${g.image}" alt="${g.name}" onclick="openImageLightbox('${g.name.replace(/'/g, '')}', '${g.image}')" class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 cursor-pointer">`
+                        : `<div class="w-14 h-14 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0"><i data-lucide="package" class="w-6 h-6"></i></div>`;
+
+                    const rows = sorted.map((e, idx) => `
+                        <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg ${idx === 0 ? 'bg-emerald-50 border border-emerald-200 font-bold text-emerald-900' : 'bg-slate-50 text-slate-700'}">
+                            <span class="flex items-center gap-1.5">
+                                ${idx === 0 ? '<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px]">الأقل</span>' : ''}
+                                <span>${e.store}</span>
+                            </span>
+                            <span class="font-mono">${formatMoney(e.price)} ر.ع.</span>
+                        </div>
+                    `).join('');
+
+                    return `
+                        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between gap-3">
+                            <div class="space-y-2.5">
+                                <div class="flex items-start gap-3">
+                                    ${thumbHtml}
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-[11px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md">${g.category}</span>
+                                            <span class="text-[11px] font-mono text-slate-400">${g.barcode}</span>
+                                        </div>
+                                        <h3 class="font-extrabold text-slate-900 text-sm mt-1 truncate">${g.name}</h3>
+                                        ${warranty ? `<div class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border ${warranty.cls}"><span>ضمان ${warranty.status}</span><span class="font-mono">(${warranty.rangeText})</span></div>` : ''}
+                                        ${matchedRule ? `<p class="text-[11px] font-bold text-rose-600 mt-0.5">تنبيه: ${matchedRule.prefix} - ${matchedRule.label}</p>` : (gs1 ? `<p class="text-[11px] text-slate-500 mt-0.5">المنشأ: ${gs1.country}</p>` : '')}
+                                    </div>
+                                </div>
+                                <div class="space-y-1.5">${rows}</div>
+                            </div>
+                            <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+                                <span class="text-xs font-bold text-save-700 font-mono">فارق: ${formatMoney(savings)} ر.ع.</span>
+                                <button onclick="openPurchaseModal('${g.barcode}')" class="text-xs font-bold text-brand-600 hover:underline">+ إضافة سعر</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = filtered.map(p => {
+                const thumb = p.image
+                    ? `<img src="${p.image}" alt="${p.name}" onclick="openImageLightbox('${p.name.replace(/'/g, '')}', '${p.image}')" class="w-10 h-10 rounded-lg object-cover border border-slate-200 cursor-pointer">`
+                    : `<div class="w-10 h-10 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center"><i data-lucide="image-off" class="w-4 h-4"></i></div>`;
+                const warranty = isElectronicsCategory(p.category) ? getWarrantyBadge(p.warrantyStart, p.warrantyEnd) : null;
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-3 text-xs font-mono text-slate-600 whitespace-nowrap">${p.date}</td>
+                        <td class="p-3">${thumb}</td>
+                        <td class="p-3 font-bold text-slate-900">${p.name}<div class="text-[11px] font-mono text-slate-400">${p.barcode}</div></td>
+                        <td class="p-3 text-xs">
+                            <div>${p.category}</div>
+                            ${warranty ? `<div class="mt-0.5 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded border ${warranty.cls}">${warranty.status}: ${warranty.rangeText}</div>` : ''}
+                        </td>
+                        <td class="p-3 text-xs">${p.store}</td>
+                        <td class="p-3 font-mono text-xs">${formatMoney(p.price)}</td>
+                        <td class="p-3 font-mono text-xs">${p.qty}</td>
+                        <td class="p-3 font-mono text-xs font-bold text-slate-900">${formatMoney(p.price * p.qty)}</td>
+                        <td class="p-3 text-center whitespace-nowrap no-print">
+                            <button onclick='openPurchaseModal("", ${JSON.stringify(p).replace(/'/g, "&#39;")})' class="p-1.5 text-brand-600 hover:bg-brand-50 rounded-lg" title="تعديل"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button onclick="deletePurchase('${p.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg" title="حذف"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') || `<tr><td colspan="9" class="p-6 text-center text-slate-400 text-xs">لا توجد فواتير مسجلة</td></tr>`;
+
+            lucide.createIcons();
+        }
+
+        function openBudgetModal() {
+            document.getElementById('budgetMonthlyInput').value = budgets.monthly ?? 150;
+            document.getElementById('categoryBudgetInputs').innerHTML = CATEGORIES.map(cat => `
+                <div class="flex items-center justify-between gap-2">
+                    <label class="text-xs font-bold text-slate-700">${cat}</label>
+                    <input type="number" step="any" min="0" data-cat-budget="${cat}" value="${budgets.categories?.[cat] ?? 0}" class="w-32 px-2.5 py-1.5 rounded-xl border border-slate-200 font-mono text-xs">
+                </div>
+            `).join('');
+            document.getElementById('budgetModal').classList.remove('hidden');
+        }
+
+        function closeBudgetModal() {
+            document.getElementById('budgetModal').classList.add('hidden');
+        }
+
+        function saveBudgets(e) {
+            e.preventDefault();
+            budgets.monthly = parseFloat(document.getElementById('budgetMonthlyInput').value) || 0;
+            budgets.categories = {};
+            document.querySelectorAll('[data-cat-budget]').forEach(inp => {
+                budgets.categories[inp.dataset.catBudget] = parseFloat(inp.value) || 0;
+            });
+            saveBudgetsToStorage();
+            closeBudgetModal();
+            showToast('تم حفظ الميزانية', 'success');
+            if (activeTab === 'reports') renderReports();
+        }
+
+        function openAlertSettingsModal() {
+            document.getElementById('originAlertEnabledToggle').checked = !!originAlerts.enabled;
+            renderOriginRules();
+            document.getElementById('alertSettingsModal').classList.remove('hidden');
+        }
+
+        function closeAlertSettingsModal() {
+            document.getElementById('alertSettingsModal').classList.add('hidden');
+        }
+
+        function toggleOriginAlertEnabled() {
+            originAlerts.enabled = document.getElementById('originAlertEnabledToggle').checked;
+            saveAlertsToStorage();
+        }
+
+        function addOriginRule() {
+            const prefix = document.getElementById('newOriginPrefix').value.trim();
+            const label = document.getElementById('newOriginLabel').value.trim() || 'بادئة مخصصة';
+            if (!prefix) return;
+            originAlerts.rules.push({ prefix, label });
+            document.getElementById('newOriginPrefix').value = '';
+            document.getElementById('newOriginLabel').value = '';
+            saveAlertsToStorage();
+            renderOriginRules();
+        }
+
+        function removeOriginRule(idx) {
+            originAlerts.rules.splice(idx, 1);
+            saveAlertsToStorage();
+            renderOriginRules();
+        }
+
+        function renderOriginRules() {
+            const list = document.getElementById('originRulesList');
+            list.innerHTML = originAlerts.rules.map((r, i) => `
+                <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    <span><strong class="font-mono text-rose-700">${r.prefix}</strong> — ${r.label}</span>
+                    <button onclick="removeOriginRule(${i})" class="text-rose-600 font-bold">حذف</button>
+                </div>
+            `).join('') || '<p class="text-xs text-slate-400 text-center">لا توجد قواعد مضافة</p>';
+        }
+
+        function quickAddOriginFromScan(barcode) {
+            const clean = (barcode || '').trim();
+            if (!clean) return;
+            const prefix = clean.slice(0, 3);
+            const gs1 = GS1_PREFIXES.find(g => clean.startsWith(g.prefix));
+            if (!originAlerts.rules.some(r => r.prefix === prefix)) {
+                originAlerts.rules.push({ prefix, label: gs1 ? gs1.country : `بادئة ${prefix}` });
+                saveAlertsToStorage();
+                showToast(`تمت إضافة البادئة ${prefix} لقائمة التنبيه`, 'warn');
+            }
+            checkModalOriginAlert();
+        }
+
+        function getMonthPurchases() {
+            const sel = document.getElementById('reportMonthFilter');
+            const months = Array.from(new Set(purchases.map(p => p.date.slice(0, 7)))).sort().reverse();
+            const currentMonth = new Date().toISOString().slice(0, 7);
+            if (!months.includes(currentMonth)) months.unshift(currentMonth);
+
+            const prevVal = sel.value;
+            sel.innerHTML = months.map(m => `<option value="${m}">${m}</option>`).join('');
+            sel.value = months.includes(prevVal) ? prevVal : months[0];
+            return purchases.filter(p => p.date.startsWith(sel.value));
+        }
+
+        function renderReports() {
+            const monthItems = getMonthPurchases();
+            const totalSpent = monthItems.reduce((sum, p) => sum + (p.price * p.qty), 0);
+            const totalQty = monthItems.reduce((sum, p) => sum + p.qty, 0);
+
+            const maxPriceByBarcode = new Map();
+            purchases.forEach(p => {
+                const cur = maxPriceByBarcode.get(p.barcode) ?? 0;
+                if (p.price > cur) maxPriceByBarcode.set(p.barcode, p.price);
+            });
+            const totalSaved = monthItems.reduce((sum, p) => {
+                const maxP = maxPriceByBarcode.get(p.barcode) ?? p.price;
+                return sum + Math.max(0, (maxP - p.price) * p.qty);
+            }, 0);
+
+            const storeTotals = {};
+            const catTotals = {};
+            const prodTotals = {};
+            monthItems.forEach(p => {
+                const amt = p.price * p.qty;
+                storeTotals[p.store] = (storeTotals[p.store] || 0) + amt;
+                catTotals[p.category] = (catTotals[p.category] || 0) + amt;
+                if (!prodTotals[p.barcode]) prodTotals[p.barcode] = { name: p.name, category: p.category, qty: 0, spent: 0 };
+                prodTotals[p.barcode].qty += p.qty;
+                prodTotals[p.barcode].spent += amt;
+            });
+
+            const topStoreEntry = Object.entries(storeTotals).sort((a, b) => b[1] - a[1])[0];
+            document.getElementById('repTotalSpent').textContent = `${formatMoney(totalSpent)} ر.ع.`;
+            document.getElementById('repTotalCount').textContent = String(monthItems.length);
+            document.getElementById('repTotalQty').textContent = `${totalQty} قطعة إجمالاً`;
+            document.getElementById('repTotalSaved').textContent = `${formatMoney(totalSaved)} ر.ع.`;
+            document.getElementById('repTopStore').textContent = topStoreEntry ? topStoreEntry[0] : '-';
+            document.getElementById('repTopStoreAmount').textContent = topStoreEntry ? `${formatMoney(topStoreEntry[1])} ر.ع.` : '0.000';
+
+            const monthlyBudget = Number(budgets.monthly) || 0;
+            const statusEl = document.getElementById('repBudgetStatus');
+            if (monthlyBudget > 0 && totalSpent > monthlyBudget) {
+                statusEl.textContent = 'تجاوزت الميزانية الشهرية';
+                statusEl.className = 'text-[11px] font-bold mt-1 text-rose-600';
+            } else {
+                statusEl.textContent = 'ضمن الميزانية';
+                statusEl.className = 'text-[11px] font-bold mt-1 text-emerald-600';
+            }
+            document.getElementById('repOverallBudgetLabel').textContent = `المخصص: ${formatMoney(monthlyBudget)} ر.ع.`;
+
+            const pct = monthlyBudget > 0 ? Math.min(100, (totalSpent / monthlyBudget) * 100) : 0;
+            let progHtml = `
+                <div>
+                    <div class="flex justify-between text-xs font-bold mb-1">
+                        <span>الميزانية الكلية</span>
+                        <span class="font-mono">${formatMoney(totalSpent)} / ${formatMoney(monthlyBudget)} ر.ع.</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full ${totalSpent > monthlyBudget && monthlyBudget > 0 ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${pct}%"></div>
+                    </div>
+                </div>
+            `;
+            CATEGORIES.forEach(cat => {
+                const cap = Number(budgets.categories?.[cat]) || 0;
+                if (cap <= 0) return;
+                const spent = catTotals[cat] || 0;
+                const cPct = Math.min(100, (spent / cap) * 100);
+                progHtml += `
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="font-bold text-slate-700">${cat}</span>
+                            <span class="font-mono text-slate-600">${formatMoney(spent)} / ${formatMoney(cap)}</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full ${spent > cap ? 'bg-rose-500' : 'bg-brand-500'}" style="width:${cPct}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById('budgetProgressList').innerHTML = progHtml;
+
+            const topList = Object.values(prodTotals).sort((a, b) => b.spent - a.spent);
+            document.getElementById('topProductsBody').innerHTML = topList.map(item => `
+                <tr>
+                    <td class="p-3 font-bold">${item.name}</td>
+                    <td class="p-3 text-xs">${item.category}</td>
+                    <td class="p-3 font-mono text-xs">${item.qty}</td>
+                    <td class="p-3 font-mono text-xs font-bold">${formatMoney(item.spent)} ر.ع.</td>
+                </tr>
+            `).join('') || `<tr><td colspan="4" class="p-5 text-center text-slate-400 text-xs">لا توجد بيانات لهذا الشهر</td></tr>`;
+
+            if (storeChartInstance) storeChartInstance.destroy();
+            if (categoryChartInstance) categoryChartInstance.destroy();
+
+            storeChartInstance = new Chart(document.getElementById('storeChart'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(storeTotals),
+                    datasets: [{ label: 'الإنفاق (ر.ع.)', data: Object.values(storeTotals), backgroundColor: '#2563eb', borderRadius: 8 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            categoryChartInstance = new Chart(document.getElementById('categoryChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(catTotals),
+                    datasets: [{ data: Object.values(catTotals), backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#6366f1', '#8b5cf6', '#ec4899', '#64748b'] }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function downloadCSV(filename, rows) {
+            const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function exportToCSV() {
+            const rows = [['التاريخ', 'الباركود', 'الصنف', 'التصنيف', 'المتجر', 'السعر', 'الكمية', 'الإجمالي', 'بداية الضمان', 'نهاية الضمان', 'الصورة']];
+            purchases.forEach(p => rows.push([p.date, p.barcode, p.name, p.category, p.store, p.price, p.qty, (p.price * p.qty), p.warrantyStart || '', p.warrantyEnd || '', p.image || '']));
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            downloadCSV(`purchases-history-${dateStamp}.csv`, rows);
+            showToast('تم تصدير المشتريات بصيغة CSV', 'success');
+        }
+
+        function exportMonthlyReportCSV() {
+            const month = document.getElementById('reportMonthFilter').value || new Date().toISOString().slice(0, 7);
+            const items = purchases.filter(p => p.date.startsWith(month));
+            const rows = [['التاريخ', 'الباركود', 'الصنف', 'التصنيف', 'المتجر', 'السعر', 'الكمية', 'الإجمالي', 'بداية الضمان', 'نهاية الضمان']];
+            items.forEach(p => rows.push([p.date, p.barcode, p.name, p.category, p.store, p.price, p.qty, (p.price * p.qty), p.warrantyStart || '', p.warrantyEnd || '']));
+            downloadCSV(`report-${month}.csv`, rows);
+            showToast(`تم تصدير تقرير ${month} بصيغة CSV`, 'success');
+        }
+
+        function triggerCSVImport() {
+            document.getElementById('csvFileInput').click();
+        }
+
+        function parseCSVLine(line, delimiter) {
+            const fields = [];
+            let cur = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        cur += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === delimiter && !inQuotes) {
+                    fields.push(cur.trim());
+                    cur = '';
+                } else {
+                    cur += ch;
+                }
+            }
+            fields.push(cur.trim());
+            return fields;
+        }
+
+        function importFromCSV(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const raw = String(e.target.result || '').replace(/^\uFEFF/, '');
+                    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                    if (lines.length < 2) {
+                        showToast('ملف CSV فارغ أو لا يحتوي على صفوف بيانات', 'warn');
+                        return;
+                    }
+
+                    const delimiter = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : ',';
+                    const headers = parseCSVLine(lines[0], delimiter).map(h => h.toLowerCase());
+                    const idxOf = (names, fallback) => {
+                        for (const n of names) {
+                            const i = headers.indexOf(n);
+                            if (i !== -1) return i;
+                        }
+                        return fallback;
+                    };
+
+                    const dateIdx = idxOf(['التاريخ', 'date'], 0);
+                    const barcodeIdx = idxOf(['الباركود', 'barcode'], 1);
+                    const nameIdx = idxOf(['الصنف', 'name', 'product'], 2);
+                    const catIdx = idxOf(['التصنيف', 'category'], 3);
+                    const storeIdx = idxOf(['المتجر', 'store'], 4);
+                    const priceIdx = idxOf(['السعر', 'price'], 5);
+                    const qtyIdx = idxOf(['الكمية', 'qty', 'quantity'], 6);
+                    const wStartIdx = idxOf(['بداية الضمان', 'warranty_start', 'warrantystart'], -1);
+                    const wEndIdx = idxOf(['نهاية الضمان', 'warranty_end', 'warrantyend'], -1);
+                    const imageIdx = idxOf(['الصورة', 'image'], 10);
+
+                    const today = new Date().toISOString().slice(0, 10);
+                    let importedCount = 0;
+
+                    for (let i = 1; i < lines.length; i++) {
+                        const cols = parseCSVLine(lines[i], delimiter);
+                        const name = (cols[nameIdx] || '').trim();
+                        const price = parseFloat(String(cols[priceIdx] || '').replace(/[^\d.]/g, ''));
+                        if (!name || isNaN(price) || price <= 0) continue;
+
+                        const barcode = (cols[barcodeIdx] || '').trim() || `CSV-${Date.now()}-${i}`;
+                        const rawCat = (cols[catIdx] || '').trim();
+                        const category = CATEGORIES.includes(rawCat) ? rawCat : 'أخرى';
+                        const store = (cols[storeIdx] || '').trim() || 'متجر آخر';
+                        const qty = Math.max(1, parseInt(cols[qtyIdx], 10) || 1);
+                        const rawDate = (cols[dateIdx] || '').trim();
+                        const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : today;
+                        const wStart = wStartIdx !== -1 ? (cols[wStartIdx] || '').trim() : '';
+                        const wEnd = wEndIdx !== -1 ? (cols[wEndIdx] || '').trim() : '';
+                        const image = (cols[imageIdx] || '').trim();
+
+                        purchases.unshift({
+                            id: String(Date.now()) + '-' + i + '-' + Math.random().toString(36).slice(2, 5),
+                            barcode, name, category, store, price, qty, date,
+                            warrantyStart: /^\d{4}-\d{2}-\d{2}$/.test(wStart) ? wStart : '',
+                            warrantyEnd: /^\d{4}-\d{2}-\d{2}$/.test(wEnd) ? wEnd : '',
+                            image: image.startsWith('data:image/') ? image : ''
+                        });
+                        importedCount++;
+                    }
+
+                    if (!importedCount) {
+                        showToast('لم يتم العثور على صفوف صالحة في ملف CSV', 'warn');
+                        return;
+                    }
+
+                    savePurchases();
+                    renderAll();
+                    if (activeTab === 'reports') renderReports();
+                    showToast(`تم استيراد ${importedCount} عملية شراء من CSV`, 'success');
+                } catch (err) {
+                    showToast('تعذر قراءة ملف CSV', 'warn');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        function openScannerModal() {
+            clearScannerPhoto();
+            document.getElementById('scannerModal').classList.remove('hidden');
+            document.getElementById('scanContinuePrompt').classList.add('hidden');
+            startCamera();
+            lucide.createIcons();
+        }
+
+        async function closeScannerModal() {
+            await stopCamera();
+            document.getElementById('scannerModal').classList.add('hidden');
+        }
+
+        async function startCamera() {
+            const status = document.getElementById('cameraStatus');
+            if (!window.Html5Qrcode) {
+                status.textContent = 'مكتبة الكاميرا غير متاحة؛ استخدم التقاط الصورة أو الإدخال اليدوي.';
+                return;
+            }
+            try {
+                await stopCamera();
+                html5QrCode = new Html5Qrcode('reader');
+                await html5QrCode.start(
+                    { facingMode: 'environment' },
+                    { fps: 10, qrbox: { width: 240, height: 140 } },
+                    onBarcodeDetected,
+                    () => {}
+                );
+                isCameraRunning = true;
+                status.textContent = 'وجّه الكاميرا نحو الباركود أو التقط صورة للمنتج...';
+            } catch (err) {
+                status.textContent = 'تعذر تشغيل الكاميرا (تحقق من الأذونات أو استخدم التقاط صورة).';
+            }
+        }
+
+        async function stopCamera() {
+            if (html5QrCode && isCameraRunning) {
+                try {
+                    await html5QrCode.stop();
+                    await html5QrCode.clear();
+                } catch (e) {}
+            }
+            isCameraRunning = false;
+        }
+
+        async function onBarcodeDetected(code) {
+            const clean = (code || '').trim();
+            if (!clean) return;
+            lastScannedBarcode = clean;
+            const continuous = document.getElementById('continuousScanToggle').checked;
+            if (!continuous) await stopCamera();
+            showScannedResult(clean);
+        }
+
+        function showScannedResult(code) {
+            lastScannedBarcode = code;
+            document.getElementById('scannedBarcodeText').textContent = code;
+            const matches = purchases.filter(p => p.barcode === code);
+            const badge = document.getElementById('scannedStatusBadge');
+            const box = document.getElementById('scannedDetailsBox');
+            const alertBox = document.getElementById('scannedOriginAlert');
+
+            if (matches.length) {
+                const minP = Math.min(...matches.map(m => m.price));
+                badge.textContent = 'صنف معروف';
+                badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-800';
+                box.innerHTML = `<div><strong>الاسم:</strong> ${matches[0].name}</div><div><strong>أقل سعر مسجل:</strong> <span class="font-mono">${formatMoney(minP)} ر.ع.</span></div>`;
+            } else {
+                badge.textContent = 'صنف جديد';
+                badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-900';
+                box.innerHTML = '<div>لا توجد أسعار سابقة لهذا الباركود. يمكنك إضافته الآن.</div>';
+            }
+
+            const { gs1, matchedRule } = detectOriginFromBarcode(code);
+            if (matchedRule || gs1) {
+                alertBox.textContent = matchedRule
+                    ? `تنبيه منشأ: ${matchedRule.prefix} - ${matchedRule.label}`
+                    : `المنشأ المحتمل: ${gs1.country} (${gs1.prefix})`;
+                alertBox.classList.remove('hidden');
+            } else {
+                alertBox.classList.add('hidden');
+            }
+
+            document.getElementById('scanContinuePrompt').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        async function stopAndOpenLastScanned() {
+            const code = lastScannedBarcode;
+            const capturedPhoto = document.getElementById('scannedProductPhotoData').value;
+            await closeScannerModal();
+            openPurchaseModal(code);
+            if (capturedPhoto) {
+                applyScannedPhotoToPurchaseModal();
+            }
+        }
+
+        function continueScanning() {
+            document.getElementById('scanContinuePrompt').classList.add('hidden');
+            if (!isCameraRunning) startCamera();
+        }
+
+        function submitManualBarcode() {
+            const val = document.getElementById('manualBarcodeInput').value.trim();
+            if (!val) return;
+            showScannedResult(val);
+        }
+
+        function simulateRandomScan() {
+            const sampleCodes = ['6281007001012', '6291100400215', '8901058851234', '7290001234567'];
+            const code = sampleCodes[Math.floor(Math.random() * sampleCodes.length)];
+            document.getElementById('scannerModal').classList.remove('hidden');
+            document.getElementById('cameraStatus').textContent = 'محاكاة مسح باركود تجريبي';
+            showScannedResult(code);
+        }
+
+        async function handleFileScan(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const status = document.getElementById('cameraStatus');
+            status.textContent = 'جاري فحص الباركود من الصورة...';
+
+            if (window.Html5Qrcode) {
+                try {
+                    const tempScanner = new Html5Qrcode('reader');
+                    const decoded = await tempScanner.scanFile(file, true);
+                    await tempScanner.clear();
+                    showScannedResult(decoded.trim());
+                    status.textContent = 'تمت قراءة الباركود من الصورة.';
+                    return;
+                } catch (e) {}
+            }
+
+            if (window.Tesseract) {
+                status.textContent = 'جاري التعرف الضوئي OCR على الأرقام...';
+                try {
+                    const { data } = await Tesseract.recognize(file, 'eng');
+                    const digits = (data.text.match(/\d{8,14}/g) || [])[0];
+                    if (digits) {
+                        showScannedResult(digits);
+                        status.textContent = 'تم استخراج رقم عبر OCR.';
+                    } else {
+                        status.textContent = 'لم يتم العثور على رقم باركود واضح في الصورة.';
+                    }
+                } catch (e) {
+                    status.textContent = 'تعذر إجراء OCR على الصورة.';
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('formWarrantyStart').addEventListener('input', (e) => {
+                e.target.dataset.manualEdit = '1';
+            });
+            loadState();
+            initFormSelects();
+            renderAll();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
